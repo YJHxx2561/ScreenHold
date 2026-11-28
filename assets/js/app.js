@@ -37,11 +37,30 @@
         });
 
         const ui = $('uiLayer'), hint = $('restoreHint');
+        let hintTimer = null, hintFadeTimer = null;
+        // 提示只短暂出现，随后自动淡出；界面恢复时立即清掉
+        function flashHint() {
+            if (!hint) return;
+            clearTimeout(hintTimer);
+            clearTimeout(hintFadeTimer);
+            hint.classList.remove('hidden', 'leaving');
+            hintTimer = setTimeout(function () {
+                hint.classList.add('leaving');
+                hintFadeTimer = setTimeout(function () { hint.classList.add('hidden'); }, 450);
+            }, 2600);
+        }
+        function hideHint() {
+            if (!hint) return;
+            clearTimeout(hintTimer);
+            clearTimeout(hintFadeTimer);
+            hint.classList.remove('leaving');
+            hint.classList.add('hidden');
+        }
         $('hideUiBtn') && $('hideUiBtn').addEventListener('click', function (e) {
             e.stopPropagation();
             if (ui) ui.classList.add('hidden-ui');
             $('settingsPanel') && $('settingsPanel').classList.add('hidden');
-            if (hint) hint.classList.remove('hidden');
+            flashHint();
         });
 
         const btn = $('settingsBtn'), panel = $('settingsPanel'), close = $('settingsClose');
@@ -59,7 +78,7 @@
             if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
             if (ui && ui.classList.contains('hidden-ui')) {
                 ui.classList.remove('hidden-ui');
-                if (hint) hint.classList.add('hidden');
+                hideHint();
             }
         });
     }

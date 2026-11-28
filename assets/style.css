@@ -17,7 +17,7 @@
     --accent: #dce6ff;
     --accent-rgb: 220, 230, 255;
     --seg-active: rgba(255, 255, 255, 0.11);
-    --scrim: rgba(0, 0, 0, 0.38);
+    --text-shadow: 0 2px 20px rgba(0, 0, 0, 0.42);
     --drift-x: 1.5px;
     --drift-y: 1.5px;
     --burn-period: 90s;
@@ -36,7 +36,7 @@ html[data-theme='light'] {
     --accent: #2f4f8f;
     --accent-rgb: 47, 79, 143;
     --seg-active: rgba(0, 0, 0, 0.08);
-    --scrim: rgba(255, 255, 255, 0.45);
+    --text-shadow: 0 2px 20px rgba(255, 255, 255, 0.5);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -50,18 +50,6 @@ body {
     overflow-x: hidden;
     transition: background-color 0.7s var(--ease), color 0.5s var(--ease);
 }
-
-body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: var(--scrim);
-    opacity: 0;
-    transition: opacity 0.8s var(--ease);
-}
-body.random-bg::after { opacity: 1; }
 
 .svg-sprite { display: none; }
 .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -92,13 +80,15 @@ body:not(.random-bg) .wallpaper { opacity: 0 !important; }
     background:
         radial-gradient(circle at 50% 42%, rgba(var(--accent-rgb), 0.055), transparent 58%),
         radial-gradient(circle at 85% 90%, rgba(var(--accent-rgb), 0.03), transparent 52%);
-    transition: background 0.7s var(--ease);
+    transition: background 0.7s var(--ease), opacity 0.6s var(--ease);
 }
 html[data-theme='light'] .ambient {
     background:
         radial-gradient(circle at 50% 42%, rgba(var(--accent-rgb), 0.07), transparent 60%),
         radial-gradient(circle at 12% 88%, rgba(var(--accent-rgb), 0.05), transparent 55%);
 }
+/* 随机图模式下不叠加任何遮罩，保持原图清晰 */
+body.random-bg .ambient { opacity: 0; }
 
 /* ---------- 页面骨架 ---------- */
 .ui-layer {
@@ -175,7 +165,7 @@ html[data-theme='light'] .ambient {
     letter-spacing: 0.045em;
     font-variant-numeric: tabular-nums;
     color: var(--text);
-    text-shadow: 0 0 46px rgba(var(--accent-rgb), 0.12);
+    text-shadow: var(--text-shadow), 0 0 46px rgba(var(--accent-rgb), 0.12);
     transition: color 0.5s;
 }
 .timer-display.done { color: var(--accent); animation: donePulse 1.6s ease-in-out infinite; }
@@ -335,6 +325,8 @@ html[data-theme='light'] .ambient {
     width: min(420px, calc(100vw - 28px));
     max-height: calc(100vh - 104px);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     z-index: 5;
     border: 1px solid var(--line);
     border-radius: 18px;
@@ -417,6 +409,11 @@ html[data-theme='light'] .ambient {
     from { opacity: 0; transform: translate(-50%, 14px); }
     to { opacity: 1; transform: translate(-50%, 0); }
 }
+.restore-hint.leaving {
+    animation: none;
+    opacity: 0;
+    transition: opacity 0.45s var(--ease);
+}
 .toast {
     position: fixed; bottom: 84px; left: 50%;
     transform: translate(-50%, 12px); opacity: 0;
@@ -445,6 +442,7 @@ html[data-theme='light'] .ambient {
 @keyframes donePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes panelIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes panelUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
@@ -462,7 +460,21 @@ html[data-theme='light'] .ambient {
     .eyebrow { font-size: 8px; letter-spacing: 0.24em; }
     .timer-display { font-size: clamp(3.3rem, 17vw, 5.5rem); letter-spacing: 0.02em; }
     .btn-primary, .btn-ghost { padding: 10px 20px; font-size: 12px; }
-    .settings-panel { top: auto; bottom: 12px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 84px); }
+    /* 窄屏改为贴底抽屉：用 dvh 兼容移动端地址栏，留出安全区，确保能滚到最后一项 */
+    .settings-panel {
+        top: auto; left: 10px; right: 10px; bottom: 10px;
+        width: auto;
+        max-height: calc(100vh - 82px);
+        max-height: calc(100dvh - 82px);
+        padding: 0 16px calc(22px + env(safe-area-inset-bottom, 0px));
+        border-radius: 16px;
+        animation: panelUp 0.32s var(--ease) both;
+    }
+    .settings-head { padding: 14px 0 12px; }
+    .settings-section { padding: 16px 0; }
+    .seg-btn, .mode-tab { min-height: 40px; padding: 9px 14px; }
+    .source-option { min-height: 44px; padding: 12px; }
+    .preset-row button, .quick-grid button { min-height: 36px; padding: 9px 12px; }
     .footer { font-size: 9px; letter-spacing: 0.1em; padding-bottom: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -132,9 +132,10 @@
             <div class="footer-stats">人次 <span id="page_pv">—</span><span class="footer-sep">·</span>人数 <span id="page_uv">—</span></div>
             <div class="copyright">Copyright © 2026 <a href="https://yjhup.com" target="_blank" rel="noopener noreferrer">YJH</a>. All rights reserved. | Powered by <a href="https://yjhup.com" target="_blank" rel="noopener noreferrer">YJH</a></div>
         </footer>
+    </div>
 
-        <!-- 统一设置面板 -->
-        <aside id="settingsPanel" class="settings-panel hidden" aria-label="设置">
+    <!-- 设置面板放在 ui-layer 外：避免烧屏防护的 transform 影响 fixed 定位，导致窄屏滚不到底部 -->
+    <aside id="settingsPanel" class="settings-panel hidden" aria-label="设置">
             <div class="settings-head">
                 <span><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg> 设置</span>
                 <button class="settings-close" id="settingsClose" type="button" title="关闭" aria-label="关闭设置">
@@ -231,7 +232,6 @@
                 </section>
             </div>
         </aside>
-    </div>
 
     <div id="restoreHint" class="restore-hint hidden">点击页面任意位置显示界面</div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
