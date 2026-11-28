@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#050505">
+    <meta name="description" content="ScreenHold —— 保持屏幕常亮、精确计时、降低 OLED 烧屏风险。支持纯色与随机图背景。">
+    <title>ScreenHold · 屏幕常亮助手</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23e8e8e8' stroke-width='3'/%3E%3Cpath d='M32 19v14l9 5' fill='none' stroke='%23e8e8e8' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <!-- 图标符号库（内联，无外部依赖） -->
+    <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.7 8.7 0 0 1 9.8 3.5 8.8 8.8 0 1 0 20.5 14.2z"/></symbol>
+        <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.7 5.2A10.9 10.9 0 0 1 12 5c5 0 9 4.3 10 7a12.7 12.7 0 0 1-3 4.2M6.2 6.4A12.6 12.6 0 0 0 2 12c1 2.7 5 7 10 7a10.6 10.6 0 0 0 4.3-.9M9.7 9.7a3.3 3.3 0 0 0 4.6 4.6"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5l8 3v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10v-6z"/><path d="M8.8 12.1l2.2 2.2 4.3-4.4"/></symbol>
+    </svg>
+
+    <!-- 背景层：随机图双层交叉淡入 -->
+    <div id="wallpaper" class="wallpaper"></div>
+    <div id="wallpaperFade" class="wallpaper wallpaper-fade"></div>
+    <div class="ambient" id="ambient" aria-hidden="true"></div>
+
+    <div id="uiLayer" class="ui-layer">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark">SH</span>
+                <span class="brand-name">SCREENHOLD</span>
+            </div>
+            <nav class="toolbar" aria-label="工具">
+                <button id="themeToggleBtn" class="tool-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
+                    <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg>
+                </button>
+                <button id="fullscreenBtn" class="tool-btn" type="button" title="进入全屏" aria-label="进入全屏">
+                    <svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg>
+                </button>
+                <button id="hideUiBtn" class="tool-btn" type="button" title="隐藏界面" aria-label="隐藏界面">
+                    <svg class="icon" aria-hidden="true"><use href="#i-eye-off"></use></svg>
+                </button>
+                <button id="settingsBtn" class="tool-btn tool-btn-primary" type="button" title="设置" aria-label="设置">
+                    <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+                </button>
+            </nav>
+        </header>
+
+        <main class="stage" id="stage">
+            <div class="eyebrow">KEEP THE SCREEN AWAKE · PROTECT YOUR DISPLAY</div>
+
+            <section class="timer-block" aria-label="计时器">
+                <div class="timer-display" id="timerDisplay" aria-live="off">00:00:00</div>
+                <div class="timer-caption" id="timerCaption">正在计时</div>
+                <div class="mode-tabs" role="tablist" aria-label="计时模式">
+                    <button id="modeUpBtn" class="mode-tab active" type="button" data-mode="up" role="tab" aria-selected="true">正计时</button>
+                    <button id="modeDownBtn" class="mode-tab" type="button" data-mode="down" role="tab" aria-selected="false">倒计时</button>
+                </div>
+                <div class="countdown-setup hidden" id="countdownSetup">
+                    <label class="duration-field">时长
+                        <input type="number" id="countdownMinutes" min="0" max="999" value="5" aria-label="分钟"> <span>分</span>
+                        <input type="number" id="countdownSeconds" min="0" max="59" value="0" aria-label="秒"> <span>秒</span>
+                    </label>
+                    <button id="setCountdownBtn" class="btn-ghost" type="button">设定</button>
+                    <div class="preset-row" aria-label="快捷时长">
+                        <button type="button" data-preset="5">5 分</button>
+                        <button type="button" data-preset="15">15 分</button>
+                        <button type="button" data-preset="25">25 分</button>
+                        <button type="button" data-preset="60">60 分</button>
+                    </div>
+                </div>
+                <div class="primary-actions">
+                    <button id="toggleTimerBtn" class="btn-primary" type="button">暂停</button>
+                    <button id="resetTimerBtn" class="btn-ghost" type="button">重置</button>
+                </div>
+            </section>
+
+            <div class="status-row">
+                <span class="badge" id="wakeBadge"><i class="badge-dot"></i>唤醒锁检测中</span>
+                <span class="badge" id="burnBadge"><i class="badge-dot"></i>烧屏防护开启</span>
+                <span class="badge" id="bgBadge"><i class="badge-dot"></i>纯色背景</span>
+            </div>
+
+            <section class="deck" aria-label="控制面板">
+                <article class="card">
+                    <h2 class="card-title">屏幕常亮</h2>
+                    <p class="card-desc">通过浏览器屏幕唤醒锁阻止设备熄屏。切到后台后回来会自动重新申请。</p>
+                    <label class="switch-row">
+                        <span>保持唤醒</span>
+                        <input type="checkbox" id="wakeToggle" checked>
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                    <div class="card-note" id="wakeState">正在申请唤醒锁…</div>
+                </article>
+
+                <article class="card">
+                    <h2 class="card-title">计时</h2>
+                    <p class="card-desc">正计时记录本次常亮时长；倒计时可设定专注时长，结束时给出提示。</p>
+                    <div class="card-stat" id="timerState">已计时 00:00:00</div>
+                    <div class="card-note">切换计时模式不会丢失当前记录，重置后重新开始。</div>
+                </article>
+
+                <article class="card">
+                    <h2 class="card-title">背景</h2>
+                    <p class="card-desc">纯色背景更省电；随机图支持多个图源与自动更换。</p>
+                    <div class="seg" id="bgModeSeg" role="group" aria-label="背景类型">
+                        <button class="seg-btn active" type="button" data-bg="solid">纯色</button>
+                        <button class="seg-btn" type="button" data-bg="random">随机图</button>
+                    </div>
+                    <div id="solidOptions">
+                        <div class="swatches" id="solidSwatches"></div>
+                        <label class="custom-color">自定义
+                            <input type="color" id="solidColorInput" value="#050505" aria-label="自定义纯色背景">
+                        </label>
+                    </div>
+                    <div id="randomOptions" class="hidden">
+                        <button id="refreshBgBtn" class="btn-ghost btn-block" type="button">
+                            <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg> 换一张
+                        </button>
+                        <div class="card-note" id="bgSourceName">当前图源：樱花 DMOE · 二次元</div>
+                    </div>
+                </article>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <div class="footer-stats">人次 <span id="page_pv">—</span><span class="footer-sep">·</span>人数 <span id="page_uv">—</span></div>
+            <div class="copyright">Copyright © 2026 <a href="https://yjhup.com" target="_blank" rel="noopener noreferrer">YJH</a>. All rights reserved. | Powered by <a href="https://yjhup.com" target="_blank" rel="noopener noreferrer">YJH</a></div>
+        </footer>
+
+        <!-- 统一设置面板 -->
+        <aside id="settingsPanel" class="settings-panel hidden" aria-label="设置">
+            <div class="settings-head">
+                <span><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg> 设置</span>
+                <button class="settings-close" id="settingsClose" type="button" title="关闭" aria-label="关闭设置">
+                    <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+                </button>
+            </div>
+            <div class="settings-body">
+                <section class="settings-section">
+                    <h3 class="settings-title">外观主题</h3>
+                    <div class="seg" id="themeSeg" role="group" aria-label="外观主题">
+                        <button type="button" class="seg-btn active" data-theme-choice="system">跟随系统</button>
+                        <button type="button" class="seg-btn" data-theme-choice="dark">暗色</button>
+                        <button type="button" class="seg-btn" data-theme-choice="light">亮色</button>
+                    </div>
+                </section>
+
+                <section class="settings-section" id="wpSourceMenu">
+                    <h3 class="settings-title">随机图图源</h3>
+                    <button class="source-option" type="button" data-source="dmoe"><span class="source-dot"></span><span class="source-name">樱花 DMOE · 二次元</span><span class="source-check">✓</span></button>
+                    <button class="source-option" type="button" data-source="selfhost"><span class="source-dot"></span><span class="source-name">作者自建图源</span><span class="source-check">✓</span></button>
+                    <button class="source-option" type="button" data-source="mixed"><span class="source-dot"></span><span class="source-name">两者随机</span><span class="source-check">✓</span></button>
+                    <button class="source-option" type="button" data-source="custom"><span class="source-dot"></span><span class="source-name">自定义图源</span><span class="source-check">✓</span></button>
+
+                    <div class="sub-options hidden" id="wpGalleryOptions">
+                        <h4 class="settings-title sub-title">图集</h4>
+                        <div class="seg" id="wpGallerySeg" role="group" aria-label="图集">
+                            <button type="button" class="seg-btn active" data-gallery="1">主图库</button>
+                            <button type="button" class="seg-btn" data-gallery="mp">绘本 · 锁</button>
+                            <button type="button" class="seg-btn" data-gallery="p">精选 · 锁</button>
+                        </div>
+                    </div>
+                    <div class="sub-options hidden" id="wpApiOptions">
+                        <h4 class="settings-title sub-title">自建接口</h4>
+                        <div class="seg seg-col" id="wpApiSeg" role="group" aria-label="自建接口">
+                            <button type="button" class="seg-btn active" data-api="imgsss">HelioHost</button>
+                            <button type="button" class="seg-btn" data-api="imgs">Serv00</button>
+                            <button type="button" class="seg-btn" data-api="img">Cloudflare Pages</button>
+                        </div>
+                    </div>
+                    <div class="sub-options hidden" id="wpMediaOptions">
+                        <h4 class="settings-title sub-title">返回内容</h4>
+                        <div class="seg" id="wpMediaSeg" role="group" aria-label="返回内容"></div>
+                    </div>
+                    <div class="sub-options hidden" id="wpCdnOptions">
+                        <h4 class="settings-title sub-title">CDN 节点</h4>
+                        <div class="seg" id="wpCdnSeg" role="group" aria-label="CDN 节点">
+                            <button type="button" class="seg-btn active" data-cdn="cf">Cloudflare</button>
+                            <button type="button" class="seg-btn" data-cdn="eo">EdgeOne</button>
+                        </div>
+                    </div>
+                    <div class="custom-api hidden" id="wpCustomApi">
+                        <input type="text" id="wpCustomApiInput" class="text-input" placeholder="输入图片 API 地址" spellcheck="false" aria-label="自定义图片 API 地址">
+                        <button type="button" class="icon-btn" id="wpCustomApiSave" title="保存图源" aria-label="保存图源">✓</button>
+                    </div>
+                </section>
+
+                <section class="settings-section" id="autoWpMenu">
+                    <h3 class="settings-title">自动更换背景</h3>
+                    <label class="switch-row">
+                        <span>启用自动更换</span>
+                        <input type="checkbox" id="autoWpEnabled">
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                    <div class="settings-title sub-title">更换间隔（秒）</div>
+                    <div class="preset-row preset-wrap">
+                        <button type="button" class="auto-wp-preset" data-sec="30">30秒</button>
+                        <button type="button" class="auto-wp-preset" data-sec="60">1分钟</button>
+                        <button type="button" class="auto-wp-preset" data-sec="300">5分钟</button>
+                        <button type="button" class="auto-wp-preset" data-sec="600">10分钟</button>
+                    </div>
+                    <div class="interval-row">
+                        <input type="number" id="autoWpInterval" min="5" max="86400" step="5" value="60" aria-label="更换间隔秒数">
+                        <button type="button" id="intervalUp" title="增加" aria-label="增加间隔">＋</button>
+                        <button type="button" id="intervalDown" title="减少" aria-label="减少间隔">－</button>
+                        <span>秒</span>
+                    </div>
+                    <div class="card-note" id="autoWpStatus">已关闭</div>
+                </section>
+
+                <section class="settings-section">
+                    <h3 class="settings-title">OLED 烧屏防护</h3>
+                    <p class="card-desc">定时轻微位移与亮度呼吸，避免静态元素长时间停留在同一批像素上；随机图自动更换也能分散像素负担。</p>
+                    <label class="switch-row">
+                        <span>启用防护</span>
+                        <input type="checkbox" id="burnToggle" checked>
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                    <div class="seg" id="burnSeg" role="group" aria-label="防护强度">
+                        <button type="button" class="seg-btn" data-burn="gentle">轻柔</button>
+                        <button type="button" class="seg-btn active" data-burn="standard">标准</button>
+                        <button type="button" class="seg-btn" data-burn="strong">加强</button>
+                    </div>
+                    <div class="card-note" id="burnState">标准强度 · 每 90 秒微移一次</div>
+                </section>
+            </div>
+        </aside>
+    </div>
+
+    <div id="restoreHint" class="restore-hint hidden">点击页面任意位置显示界面</div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- 按依赖顺序加载：配置 → 核心工具 → 随机图 → 常亮/计时 → 装配启动 -->
+    <script src="assets/config.js"></script>
+    <script src="assets/js/core.js"></script>
+    <script src="assets/js/wallpaper.js"></script>
+    <script src="assets/js/controls.js"></script>
+    <script src="assets/js/app.js"></script>
+</body>
+</html>
